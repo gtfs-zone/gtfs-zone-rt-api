@@ -59,7 +59,7 @@ class SeedFeed(NamedTuple):
 SEED_FEEDS = (
     SeedFeed(
         feed_name="amtrak",
-        static_feed_url="https://content.amtrak.com/content/gtfs/GTFS.zip",
+        static_feed_url="https://gtfs-zone.github.io/amtrak-gtfs/amtrak_gtfs.zip",
         nickname="Amtrak",
         tracker_id="amtrak-live",
     ),
