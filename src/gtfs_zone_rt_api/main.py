@@ -1,9 +1,11 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import redis.asyncio as aioredis
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 from sqlalchemy import text
 
 from gtfs_zone_rt_api.database import get_engine, get_session_factory
@@ -13,6 +15,8 @@ from gtfs_zone_rt_api.routers.ingest import router as ingest_router
 from gtfs_zone_rt_api.routers.internal import router as internal_router
 from gtfs_zone_rt_api.routers.static_feed import router as static_feed_router
 from gtfs_zone_rt_api.settings import get_settings
+
+LANDING_PAGE = Path(__file__).with_name("landing.html")
 
 
 @asynccontextmanager
@@ -34,7 +38,11 @@ def create_public_app() -> FastAPI:
     include_in_schema = settings.debug
 
     app = FastAPI(
-        title="rt-api",
+        title="gtfs.zone GTFS Realtime API",
+        description=(
+            "Live GTFS Realtime vehicle positions, trip updates and service alerts "
+            "as protobuf or JSON."
+        ),
         lifespan=lifespan,
     )
 
@@ -56,6 +64,17 @@ def create_public_app() -> FastAPI:
     app.include_router(catalog_router)
     app.include_router(ingest_router, include_in_schema=include_in_schema)
     app.include_router(internal_router, include_in_schema=include_in_schema)
+
+    landing_html = LANDING_PAGE.read_text(encoding="utf-8")
+
+    @app.api_route(
+        "/",
+        methods=["GET", "HEAD"],
+        response_class=HTMLResponse,
+        include_in_schema=False,
+    )
+    async def landing() -> str:
+        return landing_html
 
     @app.get("/health")
     async def health(request: Request) -> dict[str, str]:
