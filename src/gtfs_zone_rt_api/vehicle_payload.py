@@ -37,7 +37,12 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Any
 
-from gtfs_zone_db_models.vehicle_keys import redis_key, split_vehicle_key, vehicle_key
+from gtfs_zone_db_models.vehicle_keys import (
+    TRIP_UPDATE_PREFIX,
+    redis_key,
+    split_vehicle_key,
+    vehicle_key,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -52,6 +57,7 @@ __all__ = [
     "split_vehicle_key",
     "vehicle_key",
     "vehicle_view",
+    "waiting_trip_updates",
 ]
 
 # SCAN's per-call hint. Larger than the default 10 because the vehicle keyspace
@@ -89,6 +95,37 @@ async def live_vehicle_keys(redis: Redis) -> dict[str, list[str]]:
         if not tracker_id:
             continue
         by_tracker.setdefault(tracker_id, []).append(key)
+    return by_tracker
+
+
+async def waiting_trip_updates(redis: Redis) -> dict[str, list[dict[str, Any]]]:
+    """Trip updates for trips that have not left yet, by the tracker that owns them.
+
+    Every other trip update is reached through the live vehicle running it, so
+    that a vehicle which goes quiet or changes trip takes its predictions with
+    it. A train still at its origin has predictions and no measured position, so
+    no vehicle leads to it; its null ``timestamp`` is what marks it. Sorted by
+    key so the feed's order is stable between polls.
+    """
+    keys = sorted(
+        [
+            _decode(raw)
+            async for raw in redis.scan_iter(
+                match=f"{TRIP_UPDATE_PREFIX}*", count=SCAN_COUNT
+            )
+        ]
+    )
+    if not keys:
+        return {}
+    by_tracker: dict[str, list[dict[str, Any]]] = {}
+    for key, raw in zip(keys, await redis.mget(keys), strict=True):
+        if raw is None:
+            continue
+        record = json.loads(raw)
+        if record.get("timestamp", 0) is not None:
+            continue
+        tracker_id = key.removeprefix(TRIP_UPDATE_PREFIX).partition(":")[0]
+        by_tracker.setdefault(tracker_id, []).append(record)
     return by_tracker
 
 

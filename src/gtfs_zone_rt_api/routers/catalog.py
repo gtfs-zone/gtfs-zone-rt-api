@@ -8,8 +8,8 @@ The liveness flags are computed the way the ``.pb`` serializers compute their
 payloads; a flag that disagrees with the feed it describes would be worse than
 no flag. Vehicles come from the ``vehicle:*`` keyspace, whose 60s TTL makes
 presence the same thing as freshness; trip updates are only published for a trip
-some live vehicle is running (``routers/gtfs_rt.py``), so they are looked up
-through those vehicles rather than by scanning ``trip_update:*``; alerts go
+some live vehicle is running or one that has not left yet
+(``routers/gtfs_rt.py``), so they are looked up the same two ways; alerts go
 through the same filter the serializer uses (``gtfs_zone_rt_api.alerts``).
 
 Deliberately public and unauthenticated, unlike ``internal.py::feed_urls``: it
@@ -36,7 +36,11 @@ from sqlmodel import select
 from gtfs_zone_rt_api.alerts import active_alerts
 from gtfs_zone_rt_api.database import get_session
 from gtfs_zone_rt_api.feed_urls import feed_rt_urls, feed_static_url
-from gtfs_zone_rt_api.vehicle_payload import live_vehicle_keys, split_vehicle_key
+from gtfs_zone_rt_api.vehicle_payload import (
+    live_vehicle_keys,
+    split_vehicle_key,
+    waiting_trip_updates,
+)
 
 if TYPE_CHECKING:
     from redis.asyncio import Redis
@@ -109,6 +113,7 @@ async def list_feeds(
         alerts_by_feed[alert.feed_id].append(alert)
 
     live = await live_vehicle_keys(redis)
+    waiting = await waiting_trip_updates(redis)
 
     entries: list[FeedCatalogEntry] = []
     for feed in feeds:
@@ -126,7 +131,10 @@ async def list_feeds(
                 trip_updates_url=rt.trip_updates,
                 service_alerts_url=rt.service_alerts,
                 has_vehicles=bool(vehicle_keys),
-                has_trip_updates=await _any_trip_update(redis, vehicle_keys),
+                has_trip_updates=any(
+                    tracker_id in waiting for tracker_id in trackers_by_feed[feed.id]
+                )
+                or await _any_trip_update(redis, vehicle_keys),
                 has_alerts=bool(active_alerts(alerts_by_feed[feed.id], now)),
             )
         )

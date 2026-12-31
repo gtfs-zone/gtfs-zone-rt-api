@@ -146,7 +146,9 @@ class TripUpdateIngest(BaseModel):
     # TripUpdate's VehicleDescriptor.id, falling back to the tracker nickname.
     vehicle_id: str | None = None
     vehicle_label: str | None = None
-    timestamp: int  # epoch seconds
+    # Epoch seconds. Null, never merely absent, for a trip that has not left its
+    # origin: nothing has been measured yet, and it needs no vehicle position.
+    timestamp: int | None
     stop_time_updates: list[StopTimeUpdateIngest]
     start_date: str | None = None  # see PositionIngest.start_date
 

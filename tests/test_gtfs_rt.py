@@ -300,3 +300,103 @@ async def test_a_vehicle_that_changes_trip_yields_one_entity(
     assert len(msg.entity) == 1
     assert msg.entity[0].vehicle.vehicle.id == "bus-42"
     assert msg.entity[0].vehicle.trip.trip_id == "loop-2"
+
+
+async def test_a_trip_that_has_not_left_is_served_without_a_vehicle(
+    make_client: ClientFactory,
+    session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Held by docs/architecture.md, Redis keyspace: a null timestamp is a trip
+    still at its origin, and only that is served with no live vehicle."""
+    monkeypatch.setenv("INGEST_API_TOKEN", "ingest-token")
+
+    owner = await make_user(session)
+    feed = await make_feed(session, owner, "amtrak-feed")
+    other = await make_feed(session, owner, "other-feed")
+    session.add(
+        Tracker(
+            id="amtrak", device_key="amtrak-key", nickname="Amtrak", feed_id=feed.id
+        )
+    )
+    session.add(
+        Tracker(id="other", device_key="other-key", nickname="Other", feed_id=other.id)
+    )
+    await session.commit()
+
+    client = await make_client(FakeRedis())
+    ingested = await client.post(
+        "/ingest/trip-updates",
+        headers={"Authorization": "Bearer ingest-token"},
+        json={
+            "trip_updates": [
+                {
+                    "tracker_id": "amtrak",
+                    "vehicle_id": f"{train}:20261231",
+                    "trip_id": trip_id,
+                    "start_date": "20261231",
+                    "timestamp": timestamp,
+                    "stop_time_updates": [
+                        {"stop_sequence": 15, "departure_time": 1_798_740_600}
+                    ],
+                }
+                for train, trip_id, timestamp in (
+                    ("770", "329734", None),
+                    ("20", "gone-quiet", 1_798_728_340),
+                )
+            ]
+        },
+    )
+    assert ingested.status_code == 200, ingested.text
+
+    msg = _parse_vehicles((await client.get("/amtrak-feed/trip_updates.pb")).content)
+    (entity,) = msg.entity
+    assert entity.id == "329734:20261231"
+    assert entity.trip_update.vehicle.id == "770:20261231"
+    assert not entity.trip_update.HasField("timestamp")
+    assert entity.trip_update.stop_time_update[0].departure.time == 1_798_740_600
+
+    positions = await client.get("/amtrak-feed/vehicle_positions.pb")
+    assert not _parse_vehicles(positions.content).entity
+    elsewhere = await client.get("/other-feed/trip_updates.pb")
+    assert not _parse_vehicles(elsewhere.content).entity
+
+    flags = {e["feed_name"]: e for e in (await client.get("/feeds")).json()}
+    assert flags["amtrak-feed"]["has_trip_updates"] is True
+    assert flags["amtrak-feed"]["has_vehicles"] is False
+    assert flags["other-feed"]["has_trip_updates"] is False
+
+
+async def test_a_waiting_trip_with_a_live_vehicle_yields_one_entity(
+    make_client: ClientFactory, session: AsyncSession
+) -> None:
+    """The minute a position record outlives the switch to a null timestamp."""
+    owner = await make_user(session)
+    feed = await make_feed(session, owner, "amtrak-feed")
+    session.add(
+        Tracker(
+            id="amtrak", device_key="amtrak-key", nickname="Amtrak", feed_id=feed.id
+        )
+    )
+    await session.commit()
+
+    client = await make_client(
+        FakeRedis(
+            {
+                "vehicle:amtrak:770:20261231": vehicle_record(
+                    "329734", "20261231", vehicle_id="770:20261231"
+                ),
+                "trip_update:amtrak:329734:20261231": json.dumps(
+                    {
+                        "trip_id": "329734",
+                        "start_date": "20261231",
+                        "vehicle_id": "770:20261231",
+                        "timestamp": None,
+                    }
+                ).encode(),
+            }
+        )
+    )
+    response = await client.get("/amtrak-feed/trip_updates.pb")
+    (entity,) = _parse_vehicles(response.content).entity
+    assert not entity.trip_update.HasField("timestamp")
