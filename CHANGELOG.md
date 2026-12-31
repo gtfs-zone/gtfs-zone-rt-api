@@ -1,3 +1,13 @@
+## v0.5.0 (2026-12-31)
+
+### Feat
+
+- serve a landing page at the root of the public API
+
+### Fix
+
+- **seed**: point the dev amtrak feed at the gtfs-zone/amtrak-gtfs mirror
+
 ## v0.4.0 (2026-11-05)
 
 ### Feat
