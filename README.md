@@ -52,6 +52,7 @@ A `TrackerRule` binds a tracker to a `trip_id` on a day-of-week and time window,
 | `GET /{feed_name}/service_alerts.pb` | Service alerts from Postgres (GTFS-RT protobuf) |
 | `GET /{feed_name}/*.json` | The same three feeds as JSON, for browsers and debugging |
 | `GET /feeds` | Public feed catalog: every feed, its four URLs, and whether each realtime endpoint currently has anything in it |
+| `GET /` | A small HTML page with example links |
 | `GET /health` | Liveness check (pings Redis + Postgres) |
 
 All of the above are unauthenticated. Feeds are configured in rt-manager.

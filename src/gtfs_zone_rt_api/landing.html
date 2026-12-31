@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Free live GTFS Realtime feeds, protobuf or JSON | rt.gtfs.zone</title>
+    <meta name="description" content="Live GTFS Realtime vehicle positions, trip updates and service alerts as protobuf or JSON. Free to read, no account needed." />
+    <link rel="canonical" href="https://rt.gtfs.zone/" />
+    <style>
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #06080a; color: #e8eef2; font: 18px/1.5 system-ui, sans-serif; }
+      main { box-sizing: border-box; width: 100%; max-width: 36rem; padding: 1.5rem 1rem; }
+      h1 { margin: 0 0 0.5rem; font-size: 1.75rem; line-height: 1.2; }
+      a { color: #a6dc68; }
+      ul { margin: 1.5rem 0; padding: 0; list-style: none; }
+      li { margin: 0.75rem 0; }
+      li span { display: block; color: #9aa7b0; font-size: 0.875rem; }
+      code { font-size: 0.9375rem; overflow-wrap: anywhere; }
+      nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Live GTFS Realtime feeds</h1>
+      <p>Vehicle positions, trip updates and service alerts, as protobuf or JSON. Free to read, no account.</p>
+      <ul>
+        <li><span>Every feed</span><a href="/feeds"><code>/feeds</code></a></li>
+        <li><span>Amtrak trains, protobuf</span><a href="/amtrak/vehicle_positions.pb"><code>/amtrak/vehicle_positions.pb</code></a></li>
+        <li><span>Amtrak trains, JSON</span><a href="/amtrak/vehicle_positions.json"><code>/amtrak/vehicle_positions.json</code></a></li>
+        <li><span>Amtrak alerts, JSON</span><a href="/amtrak/service_alerts.json"><code>/amtrak/service_alerts.json</code></a></li>
+      </ul>
+      <nav>
+        <a href="https://viz.rt.gtfs.zone/#scheduled=https%3A%2F%2Fgtfs-zone.github.io%2Famtrak-gtfs%2Famtrak_gtfs.zip&amp;rt_vp=https%3A%2F%2Frt.gtfs.zone%2Famtrak%2Fvehicle_positions.pb&amp;rt_tu=https%3A%2F%2Frt.gtfs.zone%2Famtrak%2Ftrip_updates.pb&amp;rt_al=https%3A%2F%2Frt.gtfs.zone%2Famtrak%2Fservice_alerts.pb&amp;cors=none">See Amtrak on a map</a>
+        <a href="/docs">API docs</a>
+        <a href="https://github.com/gtfs-zone/gtfs-zone-rt-api">Source</a>
+        <a href="https://gtfs.zone">gtfs.zone</a>
+      </nav>
+    </main>
+  </body>
+</html>

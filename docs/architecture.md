@@ -4,7 +4,7 @@
 
 There are two separate FastAPI apps sharing the same DB/Redis:
 
-- `src/gtfs_zone_rt_api/main.py` -> **public API** (`app = create_public_app()`): GTFS-RT endpoints (`/{feed_name}/trip_updates.pb`, `vehicle_positions.pb`, `service_alerts.pb`, plus a `.json` twin of each), the public feed catalog (`GET /feeds`) and the HTTP ingest seam (`POST /ingest/position`, `/ingest/trip-update`, their `/ingest/positions` and `/ingest/trip-updates` batch twins, and `/ingest/alerts`). Run with `uv run fastapi dev src/gtfs_zone_rt_api/main.py`.
+- `src/gtfs_zone_rt_api/main.py` -> **public API** (`app = create_public_app()`): GTFS-RT endpoints (`/{feed_name}/trip_updates.pb`, `vehicle_positions.pb`, `service_alerts.pb`, plus a `.json` twin of each), the public feed catalog (`GET /feeds`), a static landing page at `/` (`landing.html`) and the HTTP ingest seam (`POST /ingest/position`, `/ingest/trip-update`, their `/ingest/positions` and `/ingest/trip-updates` batch twins, and `/ingest/alerts`). Run with `uv run fastapi dev src/gtfs_zone_rt_api/main.py`.
 - `src/gtfs_zone_rt_api/admin_main.py` -> **admin app** (`app = create_admin_app()`): [rt-manager](https://github.com/gtfs-zone/gtfs-zone-rt-manager)'s JSON API, mounted at `/api`, plus `admin/entity_router.py`'s hand-written routes (sharing, account linking). No SQLAdmin any more: this app has no HTML UI of its own; rt-manager, a separate static SPA, is that UI now. Uses `SessionMiddleware`, `DBSessionMiddleware`, and `SubjectMiddleware`. Run with `uv run fastapi dev src/gtfs_zone_rt_api/admin_main.py`.
 
 Rules for anything added under `/api`:
