@@ -1,3 +1,9 @@
+## v0.5.1 (2026-12-31)
+
+### Fix
+
+- serve trip updates for trips that have not left yet
+
 ## v0.5.0 (2026-12-31)
 
 ### Feat
