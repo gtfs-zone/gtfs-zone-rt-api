@@ -85,6 +85,8 @@ Vehicle positions are stored at key `vehicle:{tracker.id}:{vehicle_id}`, one key
 
 Trip updates are stored at `trip_update:{tracker.id}:{trip_id}` or `trip_update:{tracker.id}:{trip_id}:{start_date}`. The keyspace is scoped by tracker so two feeds whose GTFS share a `trip_id` string do not overwrite each other's predictions. Positions carry a 60s TTL, trip updates 300s: a prediction stays valid for longer than the fix that produced it.
 
+The trip updates feed is built from the live vehicles: a vehicle that goes quiet or changes trip takes its predictions with it. The exception is a trip that has not left its origin, which has predictions but no measured position. Its producer posts the trip update with `timestamp: null` and no position, and the feed serves it without a `TripUpdate.timestamp`.
+
 ## Environment variables
 
 | Variable | Description |

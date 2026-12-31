@@ -17,7 +17,11 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from gtfs_zone_rt_api.alerts import active_alerts, to_utc
 from gtfs_zone_rt_api.database import get_session
-from gtfs_zone_rt_api.vehicle_payload import live_vehicle_keys, public_vehicle_id
+from gtfs_zone_rt_api.vehicle_payload import (
+    live_vehicle_keys,
+    public_vehicle_id,
+    waiting_trip_updates,
+)
 
 router = APIRouter()
 
@@ -62,6 +66,35 @@ async def _feed_vehicle_records(
     ]
 
 
+def _add_trip_update(
+    msg: gtfs_realtime_pb2.FeedMessage,
+    tracker: Tracker,
+    trip_data: dict,
+    start_date: str | None,
+) -> None:
+    trip_id = trip_data["trip_id"]
+    entity = msg.entity.add()
+    # Stable per trip-instance across polls; it is exactly the dedup key
+    # and carries no secret (unlike a scan-order counter, which reshuffled
+    # between polls and was unusable as a focus key).
+    entity.id = f"{trip_id}:{start_date}" if start_date else trip_id
+    entity.trip_update.trip.trip_id = trip_id
+    entity.trip_update.trip.schedule_relationship = (
+        gtfs_realtime_pb2.TripDescriptor.SCHEDULED
+    )
+    if start_date:
+        entity.trip_update.trip.start_date = start_date
+    # Public per-vehicle id, never the tracker's device_key.
+    entity.trip_update.vehicle.id = public_vehicle_id(
+        tracker.nickname, trip_data.get("vehicle_id")
+    )
+    if trip_data["timestamp"] is not None:
+        entity.trip_update.timestamp = trip_data["timestamp"]
+    for update in _stop_time_updates(trip_data):
+        stu = entity.trip_update.stop_time_update.add()
+        _fill_stop_time_update(stu, update)
+
+
 async def _build_trip_updates_feed(
     feed: Feed, session: AsyncSession, redis: object
 ) -> gtfs_realtime_pb2.FeedMessage:
@@ -91,25 +124,16 @@ async def _build_trip_updates_feed(
         trip_data = json.loads(trip_raw)
 
         seen.add((trip_id, start_date))
-        entity = msg.entity.add()
-        # Stable per trip-instance across polls; it is exactly the dedup key
-        # and carries no secret (unlike a scan-order counter, which reshuffled
-        # between polls and was unusable as a focus key).
-        entity.id = f"{trip_id}:{start_date}" if start_date else trip_id
-        entity.trip_update.trip.trip_id = trip_data["trip_id"]
-        entity.trip_update.trip.schedule_relationship = (
-            gtfs_realtime_pb2.TripDescriptor.SCHEDULED
-        )
-        if start_date:
-            entity.trip_update.trip.start_date = start_date
-        # Public per-vehicle id, never the tracker's device_key.
-        entity.trip_update.vehicle.id = public_vehicle_id(
-            tracker.nickname, trip_data.get("vehicle_id")
-        )
-        entity.trip_update.timestamp = trip_data["timestamp"]
-        for update in _stop_time_updates(trip_data):
-            stu = entity.trip_update.stop_time_update.add()
-            _fill_stop_time_update(stu, update)
+        _add_trip_update(msg, tracker, trip_data, start_date)
+
+    waiting = await waiting_trip_updates(redis)
+    for tracker in trackers:
+        for trip_data in waiting.get(tracker.id, []):
+            instance = (trip_data["trip_id"], trip_data.get("start_date"))
+            if instance in seen:
+                continue
+            seen.add(instance)
+            _add_trip_update(msg, tracker, trip_data, instance[1])
 
     return msg
 
